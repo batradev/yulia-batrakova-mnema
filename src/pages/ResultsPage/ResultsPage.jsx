@@ -1,126 +1,79 @@
 import React, { useState, useEffect, useContext } from "react";
 import { UserContext } from "../../context/UserProvider";
 import axios from "axios";
-import { useParams, useNavigate } from "react-router-dom";
-import Button from "../../components/Button/Button";
+import { useParams, useNavigate, Link } from "react-router-dom";
 import "./ResultsPage.scss";
 
 function ResultsPage() {
-  const [results, setResults] = useState([]);
-  const [selectedWords, setSelectedWords] = useState({});
-  const [loading, setLoading] = useState(false);
+  const [results, setResults] = useState(null);
+  const [selected, setSelected] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
   const { deckId } = useParams();
   const navigate = useNavigate();
   const { user } = useContext(UserContext);
+  const url = user && `${process.env.REACT_APP_API_BASE_URL}/api/users/${user.id}/decks/${deckId}/words`;
+  const visuals = `/decks/${deckId}/visuals`;
 
-  const maxSelectedWords = 5;
   useEffect(() => {
-    const fetchResults = async () => {
-      try {
-        const response = await axios.get(
-          `${process.env.REACT_APP_API_BASE_URL}/api/users/${user.id}/decks/${deckId}/words`,
-          {
-            params: { type: "results" },
-            withCredentials: true,
-          }
-        );
-        const initialSelection = {};
-        response.data.forEach((word) => {
-          initialSelection[word.word] = true;
-        });
-        setResults(response.data);
-        setSelectedWords(initialSelection);
-      } catch (error) {
-        console.error("Error fetching results:", error);
-      }
-    };
+    if (!url) return;
+    let active = true;
+    setResults(null);
+    setError("");
+    setSelected([]);
+    axios.get(url, { params: { type: "results" }, withCredentials: true })
+      .then(({ data }) => {
+        if (!active) return;
+        setResults(data);
+        setSelected(data.filter(card => !card.image_path).slice(0, 5).map(card => card.id));
+      })
+      .catch(() => { if (active) setError("We couldn't load your cards. Refresh to try again."); });
+    return () => { active = false; };
+  }, [url]);
 
-    fetchResults();
-  }, [user, deckId]);
-
-  const handleCheckboxChange = (word) => {
-    const selectedCount = Object.values(selectedWords).filter(Boolean).length;
-
-    if (selectedCount >= maxSelectedWords && !selectedWords[word]) {
-      alert(
-        `You can select up to ${maxSelectedWords} words only. This is a temporary limit in the test version, and we are working on improvements!`
-      );
-      return;
-    }
-
-    setSelectedWords((prevState) => ({
-      ...prevState,
-      [word]: !prevState[word],
-    }));
-  };
-
-  const handleSubmit = async () => {
-    const wordsToGenerate = results
-      .filter((result) => selectedWords[result.word])
-      .map((result) => ({
-        id: result.id,
-        word: result.word,
-        mnemonic_desc: result.mnemonic_desc,
-        translation: result.translation,
-      }));
-    setLoading(true);
-
+  const generate = async () => {
+    if (!selected.length || busy) return;
+    setBusy(true);
+    setError("");
     try {
-      await axios.post(
-        `${process.env.REACT_APP_API_BASE_URL}/api/users/${user.id}/decks/${deckId}/words/generate-images`,
-        { words: wordsToGenerate },
-        { withCredentials: true }
-      );
-      navigate(`/decks/${deckId}/visuals`);
-    } catch (error) {
-      console.error("Error generating images:", error);
+      await axios.post(url + "/generate-images", { words: selected.map(id => ({ id })) }, { withCredentials: true });
+      navigate(visuals);
+    } catch (err) {
+      setError(err.response?.data?.error || "Please try again. Saved images will be reused.");
     } finally {
-      setLoading(false);
+      setBusy(false);
     }
   };
 
   return (
-    <div className="results-page">
-      <h1 className="results-page__title">My Cards</h1>
-      <p className="results-page__text">
-        Please select no more than 5 words to generate images at once. This
-        limit is part of our test version.
-      </p>
-      <table className="results-page__table">
-        <thead>
-          <tr>
-            <th>Word</th>
-            <th>Translation</th>
-            <th>Mnemonic Image Description</th>
-            <th>Image Generation</th>
-          </tr>
-        </thead>
-        <tbody>
-          {results.map((result, index) => (
-            <tr key={index}>
-              <td className="results-page__word">{result.word}</td>
-              <td className="results-page__translation">
-                {result.translation}
-              </td>
-              <td>{result.mnemonic_desc}</td>
-              <td className="results-page__table--checkbox">
-                <input
-                  type="checkbox"
-                  checked={selectedWords[result.word]}
-                  onChange={() => handleCheckboxChange(result.word)}
-                />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <Button
-        text="Generate Images"
-        onClick={handleSubmit}
-        className="results-page__button"
-        loading={loading}
-      />
-    </div>
+    <section className="results-page">
+      <h1>My cards</h1>
+      {error && <p role="alert">{error}</p>}
+      {!results && !error && <p role="status">Loading cards…</p>}
+      {results?.length === 0 && <Link to={`/decks/${deckId}/words-addition`}>Add your first word</Link>}
+      {results?.length > 0 && <>
+        <p>Choose up to five memory cues to illustrate. You can study any card without a picture.</p>
+        <div className="results-page__actions">
+          <strong aria-live="polite">{selected.length} of 5 selected</strong>
+          <button className="button" type="button" onClick={generate} disabled={!selected.length || busy}>
+            {busy ? "Illustrating…" : selected.length === 1 ? "Create 1 picture" : "Create pictures"}
+          </button>
+          {!busy && <Link to={visuals}>Study cards</Link>}
+        </div>
+        <div className="results-page__list">
+          {results.map(card => {
+            const on = selected.includes(card.id);
+            return <label key={card.id} className={on ? "picked" : ""}>
+              {card.image_path ? <img src={card.image_path} alt="Illustrated" /> :
+                <input type="checkbox" checked={on} aria-label={card.word}
+                  disabled={busy || (!on && selected.length >= 5)}
+                  onChange={() => setSelected(current => on ? current.filter(id => id !== card.id) : [...current, card.id])} />}
+              <span><strong>{card.word} → {card.translation}</strong>{card.mnemonic_desc}</span>
+            </label>;
+          })}
+        </div>
+      </>}
+    </section>
   );
 }
 

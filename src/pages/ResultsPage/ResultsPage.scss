@@ -1,79 +1,31 @@
 @use "../../styles/partials/global" as *;
-
 .results-page {
-  padding: $padding-lg;
-  max-width: to-rem(1200);
-  margin: 0 to-rem(20);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  @include desktop {
-    margin: 0 to-rem(130);
+  width: min(48rem, 91%);
+  margin: 3rem auto;
+  font: 1.05rem/1.48 $font-family-base;
+  color: $dark-blue;
+  h1 { @include h1-style; margin-bottom: .4rem; }
+  p { margin: 0 0 1rem; }
+  [role=alert] { color: #9b300b; }
+  a { color: $dark-blue; text-decoration: underline; }
+  &__actions {
+    display: flex; align-items: center; flex-wrap: wrap; gap: .9rem;
+    margin: 1.4rem 0;
+    strong { margin-right: auto; }
+    button:disabled { opacity: .65; cursor: not-allowed; }
   }
-
-  &__title {
-    @include h1-style;
-    color: $dark-blue;
-    margin-top: to-rem(62);
-  }
-  &__text {
-    @include p1-style;
-    color: $dark-blue;
-    margin-top: to-rem(0);
-    margin-bottom: to-rem(30);
-  }
-
-  &__table {
-    border-collapse: collapse;
-    margin-bottom: $padding-lg;
-    thead {
-      @include mobile {
-        display: none;
-      }
+  &__list {
+    display: grid; gap: .75rem;
+    label {
+      display: flex; align-items: center; gap: 1rem; padding: 1rem;
+      background: white; border: 1px solid $cloud; border-radius: 1rem;
+      &:has(input:enabled) { cursor: pointer; }
+      &.picked { background: #f1f7ff; border-color: #769cd3; }
+      &:focus-within { outline: 2px solid $dark-blue; }
     }
-    tbody tr {
-      @include mobile {
-        display: flex;
-        flex-direction: column;
-      }
-    }
-
-    th,
-    td {
-      padding: to-rem(12) to-rem(15);
-      text-align: left;
-      border-bottom: to-rem(1) solid $neutral-gray;
-    }
-
-    th {
-      background-color: $white;
-    }
-
-    td {
-      background-color: $white;
-      &--checkbox {
-        display: flex;
-        justify-content: center;
-        align-items: center;
-      }
-    }
-  }
-
-  &__word {
-    @include mobile {
-      font-weight: bold;
-      font-size: to-rem(18);
-    }
-  }
-  &__translation {
-    @include mobile {
-      font-style: italic;
-    }
-  }
-
-  &__button {
-    margin-top: to-rem(30);
+    span { overflow-wrap: anywhere; color: $slate; }
+    strong { display: block; color: $dark-blue; margin-bottom: .35rem; }
+    input { width: 1.3rem; height: 1.3rem; flex: none; accent-color: $dark-blue; }
+    img { width: 4.5rem; height: 4.5rem; border-radius: .7rem; }
   }
 }
